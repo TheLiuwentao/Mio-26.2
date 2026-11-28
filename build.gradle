@@ -1,0 +1,124 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+    id 'idea'
+}
+
+base { archivesName = 'dio' }
+
+repositories {
+    mavenCentral()
+    maven {
+        url = 'https://pkgs.dev.azure.com/djtheredstoner/DevAuth/_packaging/public/maven/v1'
+        content { includeGroup 'me.djtheredstoner' }
+    }
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+    ivy {
+        // 26.2 本地镜像：远端 GitHub 连接被重置，jar 已按锁定 SHA-256 校验后放入 libs/
+        url = uri('libs')
+        patternLayout { artifact 'baritone-meteor-[revision].jar' }
+        metadataSources { artifact() }
+        content { includeModule 'meteordevelopment', 'baritone' }
+    }
+}
+
+configurations {
+    baritoneDistribution { transitive = false }
+    viaDistribution { transitive = false }
+    entityCullingDistribution { transitive = false }
+}
+
+def baritone = providers.provider {
+    def jar = configurations.baritoneDistribution.singleFile
+    def sha256 = java.security.MessageDigest.getInstance('SHA-256').digest(jar.bytes).encodeHex().toString()
+    if (sha256 != '8a2e7b71229005fd451e5f012f8b9c715e41531631a4a0a53c900a47cd852423') {
+        throw new GradleException('Baritone download does not match the pinned upstream release')
+    }
+    jar
+}
+
+def nestedLibraries = { configuration, patterns ->
+    files(providers.provider {
+        zipTree(configuration.singleFile).matching(patterns).files
+    })
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+
+    compileOnly 'maven.modrinth:viafabricplus:wvLPUTIv'
+    localRuntime 'maven.modrinth:viafabricplus:wvLPUTIv'
+    compileOnly 'maven.modrinth:lithium:f7vZ0VWU'
+    compileOnly 'maven.modrinth:immediatelyfast:pMWERcSu'
+    compileOnly 'maven.modrinth:sodium:xJZxADzI'
+    compileOnly 'maven.modrinth:xaeros-minimap:kYWdcLLn'
+    compileOnly 'maven.modrinth:entityculling:kHxKicVG'
+    localRuntime 'maven.modrinth:entityculling:kHxKicVG'
+    localRuntime 'me.djtheredstoner:DevAuth-fabric:1.2.2'
+    compileOnly 'org.jetbrains:annotations:26.0.2'
+
+    baritoneDistribution files('libs/baritone-meteor-26.2.jar')
+    viaDistribution 'maven.modrinth:viafabricplus:wvLPUTIv'
+    entityCullingDistribution 'maven.modrinth:entityculling:kHxKicVG'
+
+    compileOnly files(baritone)
+    localRuntime files(baritone)
+    implementation nestedLibraries(configurations.baritoneDistribution) {
+        include 'META-INF/jars/*.jar'
+    }
+    implementation nestedLibraries(configurations.viaDistribution) {
+        include 'META-INF/jars/*.jar'
+        exclude 'META-INF/jars/fabric-*.jar', 'META-INF/jars/gson-2*.jar',
+            'META-INF/jars/viafabricplus-*.jar'
+    }
+    compileOnly nestedLibraries(configurations.viaDistribution) {
+        include 'META-INF/jars/viafabricplus-*.jar'
+    }
+    localRuntime nestedLibraries(configurations.entityCullingDistribution) {
+        include 'META-INF/jars/*.jar'
+    }
+    runtimeOnly 'dev.kastle.webrtc:webrtc-java:1.0.3:macos-x86_64'
+}
+
+loom {
+    accessWidenerPath = file('src/main/resources/dio.accesswidener')
+    runs {
+        client {
+            client()
+            name = 'Dio Source'
+            runDir = 'run'
+            ideConfigGenerated = true
+        }
+    }
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand version: project.version }
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(25) }
+    withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 25
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-proc:none', '-Xmaxerrs', '99999', '-Xmaxwarns', '200']
+    options.fork = true
+    options.forkOptions.memoryMaximumSize = '1600m'
+}
+
+tasks.named('runClient') {
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+
+idea.module {
+    excludeDirs += files('run', '.gradle')
+    downloadSources = true
+}

@@ -1,0 +1,29 @@
+/*
+ * ─────────────────────────────────────────────
+ * Licensed under the MIT License.
+ *
+ * Dio is not affiliated with or endorsed by Mio.
+ * Provided "as is", without warranty of any kind.
+ * ─────────────────────────────────────────────
+ */
+
+package dev.dio.client.modules.combat;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+public record AntiPhasePlacement(
+   BlockPos supportPosition,
+   Direction direction,
+   AABB bounds
+) {
+   public Vec3 getHitPosition() {
+      Vec3 supportCenter = Vec3.atCenterOf(supportPosition);
+
+      return supportCenter.relative(this.direction, 0.5D);
+   }
+}
+
+

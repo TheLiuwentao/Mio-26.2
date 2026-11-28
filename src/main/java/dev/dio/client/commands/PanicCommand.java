@@ -1,0 +1,113 @@
+/*
+ * ─────────────────────────────────────────────
+ * Licensed under the MIT License.
+ *
+ * Dio is not affiliated with or endorsed by Mio.
+ * Provided "as is", without warranty of any kind.
+ * ─────────────────────────────────────────────
+ */
+
+package dev.dio.client.commands;
+
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import dev.dio.client.ClientAccess;
+import dev.dio.client.ClientContext;
+import dev.dio.client.access.ChatLineAccess;
+import dev.dio.client.managers.ConfigurationManager;
+import dev.dio.client.access.VisibleChatLinesAccess;
+import dev.dio.client.managers.CommandRegistry;
+import dev.dio.client.managers.ModuleRegistry;
+import dev.dio.client.modules.Keybind;
+import dev.dio.client.modules.Module;
+import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
+import java.nio.ByteBuffer;
+import java.util.Iterator;
+import java.util.List;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import net.minecraft.client.multiplayer.chat.GuiMessage.Line;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MessageSignature;
+
+public final class PanicCommand extends Command {
+   public static boolean unloaded;
+   private static final String HIDDEN_PREFIX = "ㅤ";
+
+   static {
+      unloaded = false;
+   }
+
+   public PanicCommand() {
+      super("panic");
+   }
+
+   private void unload() {
+      ConfigurationManager configuration = ClientContext.configurationManager;
+      configuration.save();
+      unloaded = true;
+      String previousPrefix = CommandRegistry.getPrefix();
+      CommandRegistry.setPrefix(HIDDEN_PREFIX);
+      ModuleRegistry modules = ClientContext.moduleRegistry;
+      Iterator moduleIterator = ((List)modules.getRegistry()).iterator();
+
+      while (moduleIterator.hasNext()) {
+         Module module = (Module)moduleIterator.next();
+         Function<Keybind, Keybind> unbind = binding -> {
+            return binding.withCode(-1);
+         };
+         module.modifyKeybind(unbind);
+         if (module.isToggled()) {
+            module.toggle();
+         }
+      }
+
+      Gui recentChatGui = ClientAccess.dioMinecraft.gui;
+      ChatComponent recentChat = recentChatGui.hud.getChat();
+      recentChat.getRecentChat().removeIf((Predicate<String>)message -> message.startsWith(previousPrefix));
+      Gui visibleChatGui = ClientAccess.dioMinecraft.gui;
+      ((VisibleChatLinesAccess)visibleChatGui.hud.getChat()).getVisible().removeIf((Predicate<Line>)line -> {
+         ChatLineAccess access = (ChatLineAccess)(Object)line;
+         if (access.getSignature() != null) {
+            MessageSignature signature = access.getSignature();
+            ByteBuffer signatureBytes = signature.asByteBuffer();
+            if (signatureBytes.getInt() < 0) {
+               return true;
+            }
+         }
+         return false;
+      });
+      Gui remainingChatGui = ClientAccess.dioMinecraft.gui;
+      ChatComponent remainingChat = remainingChatGui.hud.getChat();
+      remainingChat.getRecentChat().removeIf((Predicate<String>)message -> message.startsWith(previousPrefix));
+   }
+
+   @Override
+   public void exec(LiteralArgumentBuilder builder) {
+      com.mojang.brigadier.Command<Object> command = context -> {
+         this.scheduleRotationTask(() -> {
+            Minecraft minecraft = ClientAccess.dioMinecraft;
+            ConfirmScreen confirmationScreen = new ConfirmScreen(
+               (BooleanConsumer)(confirmed -> {
+                  if (confirmed) {
+                     this.unload();
+                  }
+                  Minecraft currentMinecraft = ClientAccess.dioMinecraft;
+                  currentMinecraft.gui.setScreen(null);
+               }),
+               Component.literal("Unload the client."),
+               Component.literal("Continue?")
+            );
+            minecraft.gui.setScreen(confirmationScreen);
+         });
+         return 1;
+      };
+      builder.executes(command);
+   }
+}
+
+
+

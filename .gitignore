@@ -1,0 +1,12 @@
+.gradle/
+build/
+run/
+.idea/
+*.iml
+*.iws
+*.ipr
+/integration-dependencies/
+*.jfr
+*.bak
+hs_err_pid*.log
+replay_pid*.log

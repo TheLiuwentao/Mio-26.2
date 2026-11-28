@@ -1,0 +1,40 @@
+/*
+ * ─────────────────────────────────────────────
+ * Licensed under the MIT License.
+ *
+ * Dio is not affiliated with or endorsed by Mio.
+ * Provided "as is", without warranty of any kind.
+ * ─────────────────────────────────────────────
+ */
+
+package dev.dio.mixin;
+
+import java.util.List;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
+import net.minecraft.network.chat.Style;
+import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.Nullable;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.gen.Accessor;
+import org.spongepowered.asm.mixin.gen.Invoker;
+
+@Mixin(GuiGraphicsExtractor.class)
+public interface GuiGraphicsExtractorAccessor {
+   @Invoker("tooltip")
+   void drawTooltipsHook(Font font, List components, int mouseX, int mouseY, ClientTooltipPositioner positioner, @Nullable Identifier background);
+
+   @Accessor("hoveredTextStyle")
+   void dio$hoverStyle(Style hoveredTextStyle);
+
+   @Accessor("clickableTextStyle")
+   void dio$clickStyle(Style clickableTextStyle);
+
+   @Accessor("mouseX")
+   int dio$mouseX();
+
+   @Accessor("mouseY")
+   int dio$mouseY();
+}
+

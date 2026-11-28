@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "id": "dio",
+  "version": "${version}",
+  "name": "Dio",
+  "authors": ["Cypphi"],
+  "contact": {
+    "discord": "https://discord.com/invite/W2cEqSf8eK"
+  },
+  "icon": "assets/dio/textures/dio.png",
+  "description": "Dio: readable Java reconstruction of the captured Minecraft client; full original equivalence remains unproven.",
+  "environment": "client",
+  "accessWidener": "dio.accesswidener",
+  "entrypoints": {
+    "main": [
+      "dev.dio.client.DioClient"
+    ],
+    "client": [
+      "dev.dio.client.DioClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "baritone-meteor": "26.2-SNAPSHOT",
+    "viafabricplus": "4.4.9",
+    "entityculling": "*",
+    "sodium": "*",
+    "lithium": "*",
+    "immediatelyfast": "*",
+    "xaerominimap": "*"
+  },
+  "mixins": [
+    "dio.mixins.json"
+  ]
+}
