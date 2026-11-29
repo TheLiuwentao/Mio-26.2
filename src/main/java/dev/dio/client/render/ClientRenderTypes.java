@@ -261,6 +261,20 @@ public final class ClientRenderTypes {
    public static RenderType worldLines() {
       return WORLD_LINES;
    }
+
+   /**
+    * 世界层（非 GUI）使用的自绘 render type。这类绘制不应该继承 GUI 的裁剪状态，
+    * 否则上一帧 HUD 遗留的 scissor 会把 ESP / Chams 这类世界几何裁掉。
+    */
+   public static boolean isWorldRenderType(RenderType renderType) {
+      return renderType == WORLD_FILL
+         || renderType == WORLD_FILL_DEPTH
+         || renderType == WORLD_FILL_LIGHTNING
+         || renderType == WORLD_LINES
+         || renderType == WORLD_LINES_DEPTH
+         || renderType == WORLD_LINES_LIGHTNING
+         || renderType == WORLD_LINE_STRIP;
+   }
 }
 
 

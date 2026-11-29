@@ -19,9 +19,12 @@ import dev.dio.client.events.ModelFeatureRendererRenderModelEvent;
 
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.PrimitiveTopology;
 import java.awt.Color;
 import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.Model;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.model.animal.frog.FrogModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.monster.witch.WitchModel;
@@ -54,6 +57,39 @@ public final class EntityChamsRenderer implements ClientAccess {
 
    public static boolean isRenderingEntity() {
       return renderingEntity;
+   }
+
+   /**
+    * 26.2 中实体模型不再走 BufferSource，而是由
+    * {@link ModelFeatureRenderer#prepareModel} 从 StagedVertexBuffer 取 builder 后绘制。
+    * 这里在 prepareModel 处接管，把模型顶点写进 chams 的 fillMesh / outlineMesh。
+    *
+    * @return true 表示已接管，调用方应取消原绘制
+    */
+   @SuppressWarnings({"unchecked", "rawtypes"})
+   public static boolean captureModel(ModelFeatureRenderer.Submit<?> submit) {
+      if (!renderingEntity) {
+         return false;
+      }
+
+      PoseStack poseStack = new PoseStack();
+      poseStack.last().set(submit.pose());
+
+      VertexConsumer buffer = ChamsBufferSource.INSTANCE.getBuffer(submit.renderType());
+      if (submit.sprite() != null) {
+         buffer = submit.sprite().wrap(buffer);
+      }
+
+      Model model = submit.model();
+      model.setupAnim(submit.state());
+      model.renderToBuffer(
+         poseStack,
+         buffer,
+         submit.lightCoords(),
+         submit.overlayCoords(),
+         submit.tintedColor()
+      );
+      return true;
    }
 
    private EntityChamsRenderer() {
@@ -125,6 +161,12 @@ public final class EntityChamsRenderer implements ClientAccess {
       setModelPartSkipDraw(model.root(), partName, skipDraw);
    }
 
+   /**
+    * 注意：调用方传进来的 {@code poses} 是 WorldRenderEvent 的栈，已经 applyCameraRotation，
+    * 若在上面再 translate 相机相对坐标，偏移会被相机旋转二次旋转，模型就会"偏框"。
+    * 因此这里给实体 submission 单独用一个单位 PoseStack，顶点保持相机相对坐标，
+    * 再由事件栈的相机旋转矩阵绘制到正确位置。
+    */
    public static void renderEntity(PoseStack poses, Entity entity) {
       renderingEntity = true;
       CameraRenderState cameraState = ClientAccess.dioMinecraft.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
@@ -146,10 +188,11 @@ public final class EntityChamsRenderer implements ClientAccess {
       double renderX = x + renderOffset.x();
       double renderY = y + renderOffset.y();
       double renderZ = z + renderOffset.z();
-      poses.pushPose();
-      poses.translate(renderX, renderY, renderZ);
-      renderer.submit(renderState, poses, submitNodes, cameraState);
-      poses.popPose();
+      PoseStack submitPoses = new PoseStack();
+      submitPoses.pushPose();
+      submitPoses.translate(renderX, renderY, renderZ);
+      renderer.submit(renderState, submitPoses, submitNodes, cameraState);
+      submitPoses.popPose();
       featureDispatcher.renderAllFeatures(submitNodes);
 
       renderingEntity = false;

@@ -45,34 +45,52 @@ public final class MeshDrawContext {
       }
 
       ScissorState scissor = RenderSystem.getScissorStateForRenderTypeDraws();
-      if (ScissorStack.isClipEmpty()
-         || scissor.enabled() && (scissor.width() <= 0 || scissor.height() <= 0)) {
+      boolean worldDraw = ClientRenderTypes.isWorldRenderType(renderType);
+      boolean scissorEnabled = scissor.enabled();
+      int scissorX = scissor.x();
+      int scissorY = scissor.y();
+      int scissorWidth = scissor.width();
+      int scissorHeight = scissor.height();
+
+      if (!worldDraw
+         && (ScissorStack.isClipEmpty() || scissorEnabled && (scissorWidth <= 0 || scissorHeight <= 0))) {
          mesh.close();
          return;
       }
 
-      PreparedRenderType prepared = renderType.prepare();
-      GpuBuffer vertexBuffer = RenderSystem.getDevice()
-         .createBuffer(() -> "Dio mesh vertices", GpuBuffer.USAGE_VERTEX, mesh.vertexBuffer());
-      ByteBuffer indexData = mesh.indexBuffer();
-      GpuBuffer indexBuffer;
-      IndexType indexType;
-      if (indexData != null) {
-         indexBuffer = RenderSystem.getDevice()
-            .createBuffer(() -> "Dio mesh indices", GpuBuffer.USAGE_INDEX, indexData);
-         indexType = state.indexType();
-      } else {
-         RenderSystem.AutoStorageIndexBuffer sequential = RenderSystem.getSequentialBuffer(state.primitiveTopology());
-         indexBuffer = sequential.getBuffer(state.indexCount());
-         indexType = sequential.type();
+      // 世界几何不继承 GUI 裁剪：否则上一帧 HUD 遗留的 scissor 会把 ESP / Chams 裁掉
+      if (worldDraw && scissorEnabled) {
+         scissor.disable();
       }
 
-      prepared.drawFromBuffer(vertexBuffer, indexBuffer, indexType, 0, 0, state.indexCount());
-      if (indexData != null) {
-         indexBuffer.close();
+      try {
+         PreparedRenderType prepared = renderType.prepare();
+         GpuBuffer vertexBuffer = RenderSystem.getDevice()
+            .createBuffer(() -> "Dio mesh vertices", GpuBuffer.USAGE_VERTEX, mesh.vertexBuffer());
+         ByteBuffer indexData = mesh.indexBuffer();
+         GpuBuffer indexBuffer;
+         IndexType indexType;
+         if (indexData != null) {
+            indexBuffer = RenderSystem.getDevice()
+               .createBuffer(() -> "Dio mesh indices", GpuBuffer.USAGE_INDEX, indexData);
+            indexType = state.indexType();
+         } else {
+            RenderSystem.AutoStorageIndexBuffer sequential = RenderSystem.getSequentialBuffer(state.primitiveTopology());
+            indexBuffer = sequential.getBuffer(state.indexCount());
+            indexType = sequential.type();
+         }
+
+         prepared.drawFromBuffer(vertexBuffer, indexBuffer, indexType, 0, 0, state.indexCount());
+         if (indexData != null) {
+            indexBuffer.close();
+         }
+         vertexBuffer.close();
+      } finally {
+         if (worldDraw && scissorEnabled) {
+            scissor.enable(scissorX, scissorY, scissorWidth, scissorHeight);
+         }
+         mesh.close();
       }
-      vertexBuffer.close();
-      mesh.close();
    }
 
    public static void setRenderType(RenderType renderType) {

@@ -22,6 +22,7 @@ import dev.dio.client.modules.player.FreecamModule;
 import dev.dio.client.modules.render.NoRenderModule;
 import dev.dio.client.modules.render.ViewClipModule;
 import net.minecraft.client.Camera;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.attribute.EnvironmentAttributeProbe;
 import net.minecraft.world.entity.Entity;
@@ -63,6 +64,10 @@ public abstract class CameraMixin {
    private float eyeHeight;
    @Shadow
    private float eyeHeightOld;
+   @Shadow
+   private float xRot;
+   @Shadow
+   private float yRot;
    @Shadow
    private Entity entity;
    @Shadow
@@ -138,57 +143,59 @@ public abstract class CameraMixin {
       }
    }
 
-   @ModifyArgs(method = "setup", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setPosition(DDD)V"))
-   private void modifySetupPosition(
-      Args args, @Local(argsOnly = true) Entity entity, @Local(argsOnly = true) float partialTick
-   ) {
-      CameraSetupEvent event = new CameraSetupEvent(
-         entity,
-         partialTick,
-         args.<Double>get(0),
-         args.<Double>get(1),
-         args.<Double>get(2)
-      );
-      ClientAccess.eventBus
-         .post(event);
-      if (event.isCancelled()) {
-         args.set(0, event.getPosition().x);
-         args.set(1, event.getPosition().y);
-         args.set(
-            2,
-            event.getPosition().z
-         );
+   // 1.21 的 Camera.setup(...) 在 26.2 已被 alignWithEntity(float) 取代，
+   // 这里挂在其 RETURN 上，等价于旧 setup 注入：先让模块覆盖位置，再覆盖旋转。
+   @Inject(method = "alignWithEntity", at = @At("RETURN"))
+   private void applyCameraOverrides(float partialTick, CallbackInfo callback) {
+      if (this.entity == null) {
+         return;
       }
-   }
 
-   @ModifyArgs(method = "setup", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V"))
-   private void applyCameraSetupRotations(Args arguments) {
+      CameraSetupEvent event = new CameraSetupEvent(
+         this.entity,
+         partialTick,
+         this.position.x,
+         this.position.y,
+         this.position.z
+      );
+      ClientAccess.eventBus.post(event);
+      Vec3 eventPosition = event.getPosition();
+      if (event.isCancelled() && eventPosition != null) {
+         this.setPosition(eventPosition);
+      }
+
+      float renderPartialTick = RenderUtils.getPartialTick();
+      if (freecam.isToggled()) {
+         this.setRotation(
+            (float)freecam.getInterpolatedYaw(renderPartialTick),
+            (float)freecam.getInterpolatedPitch(renderPartialTick)
+         );
+         return;
+      }
+
       if (elytrafly.isToggled()
          && elytrafly.modeSetting.getValue() == ElytraFlyModule.ModeChoice.BOUNCE
          && elytrafly.pitchLockSetting.getValue()
          && !elytrafly.silentSetting.getValue()) {
-         arguments.set(1, elytrafly.pitchSetting.getValue());
+         this.setRotation(this.yRot, elytrafly.pitchSetting.getValue());
       }
 
-      float partialTick = RenderUtils.getPartialTick();
-      if (freecam.isToggled()) {
-         arguments.set(
-            0,
-            (float)freecam.getInterpolatedYaw(partialTick)
-         );
-         arguments.set(
-            1,
-            (float)freecam.getInterpolatedPitch(partialTick)
-         );
+      if (freelook.isToggled() && this.entity instanceof EntityMotionAccess motionAccess) {
+         this.setRotation(motionAccess.getCameraYaw(), motionAccess.getCameraPitch());
       }
    }
 
-   @Inject(method = "setup", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V", ordinal = 1, shift = Shift.AFTER))
-   public void applyFreeLookRotation(
-      Level level, Entity cameraEntity, boolean detached, boolean mirrored, float partialTick, CallbackInfo callback
-   ) {
-      if (!freecam.isToggled() && freelook.isToggled() && cameraEntity instanceof EntityMotionAccess motionAccess) {
-         this.setRotation(motionAccess.getCameraYaw(), motionAccess.getCameraPitch());
+   // 26.2 把「失明/黑暗阻挡天空」写进 CameraRenderState.entityRenderState.doesMobEffectBlockSky。
+   @Inject(method = "extractRenderState", at = @At("RETURN"))
+   private void suppressSkyBlindness(CameraRenderState cameraState, float partialTick, CallbackInfo callback) {
+      if (!noRenderModule.isToggled()) {
+         return;
+      }
+      if (!noRenderModule.blindnessSetting.getValue() && !noRenderModule.darknessSetting.getValue()) {
+         return;
+      }
+      if (cameraState.entityRenderState != null) {
+         cameraState.entityRenderState.doesMobEffectBlockSky = false;
       }
    }
 }

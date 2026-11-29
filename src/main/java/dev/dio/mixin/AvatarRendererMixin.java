@@ -158,22 +158,9 @@ public abstract class AvatarRendererMixin extends LivingEntityRenderer {
          : originalType;
    }
 
-   @Inject(method = "submitNameTag(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/CameraRenderState;)V", at = @At("HEAD"), cancellable = true)
-   private void onAvatarNameTag(
-      AvatarRenderState renderState, PoseStack poses, SubmitNodeCollector collector, CameraRenderState cameraState, CallbackInfo callback
-   ) {
-      if (ClientContext.shaderRegistry.renderingIntoTarget) {
-         callback.cancel();
-         return;
-      }
+   // NameTagRenderEvent 统一挂到 EntityRenderer.submitNameDisplay。
 
-      Entity entity = EntityRenderStateAccess.getEntity(renderState);
-      NameTagRenderEvent event = new NameTagRenderEvent(poses, entity);
-      ClientAccess.eventBus.post(event);
-      if (event.isCancelled()) {
-         callback.cancel();
-      }
-   }
+
 
    @Override
    protected float getShadowRadius(EntityRenderState renderState) {

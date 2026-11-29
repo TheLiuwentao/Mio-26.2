@@ -98,7 +98,7 @@ public class PlayerTabOverlayMixin {
       }
    }
 
-   @ModifyExpressionValue(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/PlayerInfo;showHat()Z"))
+   @ModifyExpressionValue(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/PlayerInfo;showHat()Z"))
    private boolean enablePlayerHatLayer(boolean originalHatVisible) {
       return extraTabModule.isToggled()
             && extraTabModule.betterSkinSetting.getValue()
@@ -140,7 +140,7 @@ public class PlayerTabOverlayMixin {
       }
    }
 
-   @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;isLocalServer()Z"))
+   @Inject(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;isLocalServer()Z"))
    private void updateTabLayout(
       GuiGraphicsExtractor graphics,
       int screenWidth,
@@ -173,7 +173,7 @@ public class PlayerTabOverlayMixin {
       }
    }
 
-   @Inject(method = "renderPingIcon", at = @At("HEAD"), cancellable = true)
+   @Inject(method = "extractPingIcon", at = @At("HEAD"), cancellable = true)
    private void renderCustomLatency(
       GuiGraphicsExtractor graphics, int entryWidth, int entryX, int entryY, PlayerInfo playerInfo, CallbackInfo callback
    ) {
@@ -195,7 +195,7 @@ public class PlayerTabOverlayMixin {
       }
    }
 
-   @ModifyExpressionValue(method = "render", at = @At(value = "CONSTANT", args = "intValue=13"))
+   @ModifyExpressionValue(method = "extractRenderState", at = @At(value = "CONSTANT", args = "intValue=13"))
    private int overridePingIconWidth(int originalWidth) {
       return extraTabModule.isToggled()
             && extraTabModule.latencySetting.getValue()
@@ -204,7 +204,7 @@ public class PlayerTabOverlayMixin {
          : originalWidth;
    }
 
-   @ModifyArgs(method = "render", at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(II)I", ordinal = 0))
+   @ModifyArgs(method = "extractRenderState", at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(II)I", ordinal = 0))
    private void includeLatencyTextInEntryWidth(Args arguments, @Local PlayerInfo playerInfo) {
       if (extraTabModule.isToggled()
          && extraTabModule.latencySetting.getValue()
@@ -214,10 +214,10 @@ public class PlayerTabOverlayMixin {
    }
 
    @ModifyArgs(
-      method = "render",
+      method = "extractRenderState",
       at = @At(
          value = "INVOKE",
-         target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;renderTablistScore(Lnet/minecraft/world/scores/Objective;ILnet/minecraft/client/gui/components/PlayerTabOverlay$ScoreDisplayEntry;IILjava/util/UUID;Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"
+         target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;extractTablistScore(Lnet/minecraft/world/scores/Objective;ILnet/minecraft/client/gui/components/PlayerTabOverlay$ScoreDisplayEntry;IILjava/util/UUID;Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"
       )
    )
    private void reserveLatencyTextInScoreBounds(Args arguments, @Local PlayerInfo playerInfo) {
@@ -236,13 +236,13 @@ public class PlayerTabOverlayMixin {
       }
    }
 
-   @ModifyExpressionValue(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/Connection;isEncrypted()Z"))
+   @ModifyExpressionValue(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;onlineMode()Z"))
    private boolean suppressTabIcons(boolean originalVisible) {
       return originalVisible
          && !noRenderModule.shouldHideTabIcons();
    }
 
-   @Inject(method = "render", at = @At("HEAD"))
+   @Inject(method = "extractRenderState", at = @At("HEAD"))
    private void applyTabScale(
       GuiGraphicsExtractor graphics, int screenWidth, Scoreboard scoreboard, Objective objective, CallbackInfo callback
    ) {
@@ -257,7 +257,7 @@ public class PlayerTabOverlayMixin {
       }
    }
 
-   @Inject(method = "render", at = @At("TAIL"))
+   @Inject(method = "extractRenderState", at = @At("TAIL"))
    private void restoreTabScale(
       GuiGraphicsExtractor graphics, int screenWidth, Scoreboard scoreboard, Objective objective, CallbackInfo callback
    ) {
@@ -267,7 +267,7 @@ public class PlayerTabOverlayMixin {
       }
    }
 
-   @ModifyVariable(method = "render", at = @At("HEAD"), argsOnly = true)
+   @ModifyVariable(method = "extractRenderState", at = @At("HEAD"), argsOnly = true)
    private int adjustTabWidthForScale(int originalWidth) {
       return extraTabModule.getTabScale()
             == 1.0F
@@ -278,19 +278,19 @@ public class PlayerTabOverlayMixin {
          );
    }
 
-   // Mojang leaves the player name lookup lambda unnamed.
-   @Inject(method = "method_46511(Lnet/minecraft/client/multiplayer/PlayerInfo;)Ljava/lang/String;", at = @At("HEAD"), cancellable = true)
+   // 26.2 里这个 lambda 已被具名方法 getNameForDisplay 取代。
+   @Inject(method = "getNameForDisplay(Lnet/minecraft/client/multiplayer/PlayerInfo;)Lnet/minecraft/network/chat/Component;", at = @At("HEAD"), cancellable = true)
    private static void protectPlayerName(
-      PlayerInfo playerInfo, CallbackInfoReturnable<String> callback
+      PlayerInfo playerInfo, CallbackInfoReturnable<Component> callback
    ) {
       GameProfile localProfile = Minecraft.getInstance().player.getGameProfile();
       if (nameProtectModule.isToggled()) {
          if (playerInfo.getProfile().equals(localProfile)) {
             callback.setReturnValue(
-               nameProtectModule.getProtectedName()
+               Component.literal(nameProtectModule.getProtectedName())
             );
          } else if (nameProtectModule.othersSetting.getValue()) {
-            callback.setReturnValue("redacted");
+            callback.setReturnValue(Component.literal("redacted"));
          }
       }
    }

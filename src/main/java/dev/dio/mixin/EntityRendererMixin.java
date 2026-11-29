@@ -31,9 +31,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class EntityRendererMixin {
    private static final NameTagsModule nameTagsModule = ClientContext.getModule(NameTagsModule.class);
 
-   @Inject(method = "submitNameTag", at = @At("HEAD"), cancellable = true)
+   // 26.2 里名牌由 EntityRenderer.submitNameDisplay(...) 走 SubmitNodeCollector，
+   // 旧版的 submitNameTag 已不存在，改挂到该方法的 HEAD。
+   @Inject(
+      method = "submitNameDisplay(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;I)V",
+      at = @At("HEAD"),
+      cancellable = true
+   )
    private void postNameTagRenderCheck(
-      EntityRenderState renderState, PoseStack poses, SubmitNodeCollector collector, CameraRenderState cameraState, CallbackInfo callback
+      EntityRenderState renderState, PoseStack poses, SubmitNodeCollector collector, CameraRenderState cameraState, int offset, CallbackInfo callback
    ) {
       if (ClientContext.shaderRegistry.renderingIntoTarget) {
          callback.cancel();

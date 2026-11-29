@@ -146,6 +146,9 @@ public abstract class GameRendererMixin {
    private boolean shouldRenderHands(
       GameRenderer renderer, CameraRenderState cameraState, float partialTick, Matrix4fc projectionMatrix
    ) {
+      if (freecam.shouldHideHands()) {
+         return false;
+      }
       return !shader.isToggled() || !shader.handsSetting.getValue();
    }
 

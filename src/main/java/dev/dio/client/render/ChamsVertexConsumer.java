@@ -58,7 +58,7 @@ public class ChamsVertexConsumer implements VertexConsumer {
             );
 
             this.emitOutlineSegment(
-               offsetX + quadX[0], offsetY + quadY[0], offsetZ + quadZ[0],
+               offsetX + quadX[3], offsetY + quadY[3], offsetZ + quadZ[3],
                offsetX + quadX[0], offsetY + quadY[0], offsetZ + quadZ[0]
             );
          }

@@ -277,15 +277,7 @@ public abstract class LevelRendererMixin implements ClientAccess, LevelRendererF
       return !event.isCancelled();
    }
 
-   @Inject(method = "doesMobEffectBlockSky", at = @At("HEAD"), cancellable = true)
-   private void suppressSkyBlindness(
-      Camera camera, CallbackInfoReturnable<Boolean> callback
-   ) {
-      if (noRenderModule.isToggled()
-         && noRenderModule.blindnessSetting.getValue()) {
-         callback.setReturnValue(null);
-      }
-   }
+   // 26.2 的「失明/黑暗遮挡天空」已移到 Camera.extractRenderState，对应注入见 CameraMixin。
 
    @ModifyExpressionValue(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isSpectator()Z"))
    private boolean applyCameraSpectatorOverride(boolean originalSpectator) {
