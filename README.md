@@ -1,3 +1,5 @@
+交流群加1104610818
+
 # Mio 26.2（Dio 2.4.5）
 
 
@@ -362,3 +364,5 @@ open-zio-main/
 * 本项目与 Mio、Mojang 均无隶属或背书关系；Minecraft 是 Mojang Studios 的商标。
 
 如果你发现问题，欢迎带 `latest.log` + `crash-report` + 复现步骤提 issue；补丁类 PR 欢迎，新增功能类 PR 不作为本仓库目标。
+
+by-DeepSeekV4.1Flash
